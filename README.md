@@ -12,7 +12,7 @@ Akiki is a Python package for local audio and vision inference and decision mode
 
 Inference runs on your computer. The package includes the Akiki-VAD model.
 Supply the local model files and shared libraries for TEN-VAD and Seen.
-Training uses an optional companion package. The experimental teacher API can
+Training is bundled with optional runtime dependencies. The experimental teacher API can
 request example proposals from a server on your own infrastructure.
 
 ## Install
@@ -125,7 +125,7 @@ The training and teacher modules support the decision-model workflow:
 | `akiki.audio.vad` | `VAD` for speech detection | `SpeechFrame`, `Model`, `Engine`, `ModelPrecision`, `FFTPrecision` |
 | `akiki.vision.object_detection` | `ObjectDetector` for object detection | `Detection` |
 | `akiki.decision` | `DecisionModel` for specialist decisions | `BaseModel`, `Specialist`, `AffineLayer`, `TrainedSpecialist`, `SpecialistEvaluation`, `TrainingAdvice`, `list_base_models`, `Classification`, `ModelPrecision` |
-| `akiki.training` | Classifier training with a private companion | The installed companion's API, including `LocalModel`, `ModelFamily`, and `Trainer` |
+| `akiki.training` | Bundled classifier training | `LocalModel`, `ModelFamily`, `Trainer`, `TrainingConfig`, `LocalTeacher` |
 | `akiki.teacher` | Experimental review through a local or self-hosted server | `Teacher`, `Verdict`, `DecisionReview`, `TeachingResult` |
 
 Import the primary interfaces from their modules:
@@ -143,8 +143,8 @@ Their supported formats differ.
 with the currently supported MiniLM/BERT family.
 The `akiki.MiniLM` shortcut remains available.
 The existing top-level result types and VAD enums remain available as
-compatibility aliases. Import `training` explicitly when its optional companion
-package is installed; the base package does not load it.
+compatibility aliases. Import `training` explicitly to use its bundled API.
+The base package does not load training or its optional runtimes.
 `dir(akiki)` shows the main classes, modules, and version. The `training` and
 `teacher` modules appear after explicit import. Supporting aliases and internal
 modules remain accessible but are omitted from that list.
@@ -275,7 +275,7 @@ VAD options follow the `vad` subcommand. The `akiki` command has three
 subcommands: `vad`, `minilm`, and `download`. Use `akiki --help` to list them.
 The equivalent module invocation is `python -m akiki vad recording.wav`.
 Specialist management and teacher review use the Python API. The optional
-training command belongs to the separate companion package.
+training command is `python -m akiki.training train`.
 The `minilm` command gives direct access to the current MiniLM/BERT runtime.
 It does not manage decision-model specialists.
 
@@ -473,7 +473,7 @@ Successful selection does not establish compatibility with a training or inferen
 | --- | --- |
 | `list_base_models()` | Recognized encoder snapshots with complete local files |
 | `DecisionModel.base_model` | Local text checkpoints whose metadata and input dimensions can be inspected |
-| `Specialist.train()` | Training families supported by the installed companion package |
+| `Specialist.train()` | Local checkpoints supported by the bundled Ariadne trainer |
 | `DecisionModel` inference | Currently supported MiniLM/BERT specialist exports with `model.safetensors` and `tokenizer.json` |
 | `MiniLM` | Direct embeddings and classification for the same supported family |
 
@@ -552,8 +552,8 @@ use local files only and require no optional training or Hugging Face packages.
 
 ### Specialist training and saved exports
 
-`Specialist.train()` calls the separately installed private `akiki-training` companion
-and reuses a complete saved adapter when its base, examples, holdouts, and
+`Specialist.train()` calls the bundled Ariadne trainer.
+It reuses a complete saved adapter when its base, examples, holdouts, and
 training configuration match. The saved artifact retains both the input affine
 and the separate classification head, with the label order and training report:
 
@@ -578,8 +578,8 @@ report  # Displays a per-intent table in a notebook.
 ```
 
 Labels in `TrainedSpecialist.labels` are sorted by intent name.
-Training requires the private companion even when it reuses a saved result.
-Saved-report evaluation and native inference do not require the companion.
+Install `akiki[training]` for new fits.
+Cached fits, saved reports, and Akiki engine inference do not load training runtimes.
 
 ### Decision inference
 
@@ -686,8 +686,8 @@ Evaluation of a saved result works without loading a training runtime.
 The local-teacher API sends `specialist.examples` as reference data.
 Use separate explicit validation and test dictionaries to keep holdouts out
 of those references. Custom teachers control their own model and network access.
-`Specialist.suggest_examples()` requires the private training companion,
-including when a custom teacher is supplied.
+Local teacher generation requires the optional training runtimes.
+Custom teachers control their own runtime requirements.
 
 ### Teacher review
 
@@ -768,8 +768,7 @@ and classification for this family. It loads plain checkpoints, such as
 These variants add a small adapter to the frozen encoder. One example is
 the Akiki MiniLM-L6-v2 Clover intent classifier.
 
-To train a compatible classifier from labelled examples, use the separate
-`akiki-training` project. Its compatible MiniLM/BERT exports load through the
+To train a compatible classifier from labelled examples, use `akiki.training`. Its compatible MiniLM/BERT exports load through the
 same `MiniLM` API. Other training families need their own inference runtime.
 
 The MiniLM weights are not included in the package. Pass the path to a local
@@ -942,42 +941,31 @@ required checkpoint files must already exist there.
 
 ### Training
 
-The private `akiki-training` project supplies Ariadne training for decision models.
-Akiki 0.2.1 includes its public API wrapper. The trainer implementation remains private.
-Training requires authorized access to a separate local companion installation.
-Ariadne adapts the query's representation so a frozen model can use its existing
-latent capabilities. The input affine is separate from the classification head.
-The general technique applies to general-purpose LLMs and typically trains
-fewer than 1% of the base model's parameters. Supported checkpoints depend on
-the installed implementation; native inference here supports MiniLM/BERT exports.
-Dataset tools and Ariadne Lab have separate companion packages.
-Akiki includes the training API wrapper. Trainer implementations and Lab assets
-stay in the private companion projects. Datasets and experiment outputs stay local.
-Supported MiniLM/BERT specialist exports run through `DecisionModel` without
-the training package. Use `MiniLM` for direct access to a compatible export.
+Akiki 0.3.1 bundles the Ariadne training implementation.
+Use `akiki.training` or `Specialist.train()`.
+No separate `akiki-training` package is installed or required.
 
-Install the optional runtime dependencies through Akiki:
+A plain `pip install akiki` includes the training API and settings.
+It does not install PyTorch, Transformers, or CUDA dependencies.
+Importing `akiki` or inspecting `akiki.training` does not load those runtimes.
+Install the optional runtimes before starting a new fit or local teacher generation:
 
 ```bash
 pip install 'akiki[training]'
 ```
 
 This extra installs PyTorch, Transformers, and safetensors.
-It does not install, download, or include the private training implementation.
-The extra alone cannot train a model.
+The selected PyTorch build determines whether CUDA runtime packages are installed.
+Use a CPU-only PyTorch build when you need CPU training without CUDA packages.
+Models stay local. Loading uses `HF_HUB_OFFLINE=1` and `local_files_only=True`.
 
-Obtain an authorized local companion checkout or wheel.
-For an existing checkout, install its Ariadne dependencies:
-
-```bash
-python -m pip install -e 'path/to/akiki-training[ariadne]'
-```
-
-The companion is not distributed on PyPI with this release.
-Its own dependency requirements also apply. No private code is fetched automatically.
-
-The thin `akiki.training` module forwards the public API declared by
-`akiki_training.__all__`, including its intent-training interface:
+Ariadne adapts the query's representation so a frozen model can use its existing
+latent capabilities. The input affine is separate from the classification head.
+The general technique applies to general-purpose LLMs and typically requires
+training fewer than 1% of the base model's parameters.
+This implementation supports MiniLM-style BERT and Qwen3.5 text checkpoints.
+The Akiki engine currently runs compatible MiniLM/BERT decision exports.
+Qwen3.5 exports require a matching PyTorch text runtime.
 
 ```python
 from akiki import training
@@ -995,17 +983,25 @@ result = training.train_intents(
 )
 ```
 
-`dir(training)` and wildcard imports follow the companion's current public
-exports. Existing named imports such as
-`from akiki.training import train_classifier` still work through its original
-compatibility API. After editing an imported companion module, restart the
-notebook kernel or reload that module; editable installs do not reload Python
-objects automatically.
+`train_intents()` preserves the supplied intent order.
+Use `TrainingConfig` for optimization settings.
+Supply explicit validation and test examples for independent evaluation.
+Use `resume_from` to continue from saved affine and head parameters.
+See the [intent API](docs/intents.md) and [training guide](docs/training.md).
 
-Training dependencies do not load during ordinary inference imports.
-An authorized companion installation supplies `akiki-training train` for command-line training.
-Ariadne Lab also requires its separate private installation.
-Its command is `akiki-lab --open`. Lab runs on your own computer or infrastructure.
+`dir(training)` and wildcard imports show the primary training interfaces.
+Named imports such as `from akiki.training import train_classifier` remain available.
+Training runtimes load only when a fit or local model generation starts.
+Saved-report evaluation and compatible inference do not require those runtimes.
+
+For command-line training, run:
+
+```bash
+python -m akiki.training train --help
+```
+
+Dataset tools and Ariadne Lab remain separate private projects.
+Keep datasets, local checkpoints, and experiment outputs in your own workspace.
 
 ## Development
 

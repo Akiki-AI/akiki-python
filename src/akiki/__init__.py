@@ -22,10 +22,10 @@ The public API has five areas.
     that family. Results are ``Encoding`` and ``Classification`` objects.
     This module has its own ``ModelPrecision`` enum. Base weights are not bundled.
 ``akiki.training``
-    Optional classifier training backed by the private ``akiki-training``
-    companion. Install it separately from an authorized local checkout or wheel.
-    ``akiki[training]`` installs runtime dependencies only.
-    Importing Akiki alone does not load the training package or its runtimes.
+    Bundled Ariadne classifier training for local MiniLM/BERT and Qwen3.5 models.
+    ``akiki[training]`` installs the optional training runtimes.
+    No separate companion installation is required.
+    Importing Akiki alone does not load training or PyTorch.
 ``akiki.teacher``
     Experimental review of specialist decisions using an OpenAI-compatible
     server. Propose supplemental examples for retraining with ``Teacher``.
@@ -100,7 +100,7 @@ from .hub import download_model as download_model
 if TYPE_CHECKING:
     from .audio.vad import VAD as VAD
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 __all__ = [
     "MiniLM",
     "VAD",

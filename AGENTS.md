@@ -36,13 +36,14 @@ Follow [the Python style guide](docs/style.md) for code changes.
 - Describe `Engine.AUTO` as trying Akiki first, then those compatibility fallbacks.
 - Do not use the implementation language as the Akiki engine's name.
 
-## Private training companion
+## Bundled training
 
-- Keep the `akiki-training` implementation private until the user authorizes its publication.
-- Do not bundle its source or private wheels in public Akiki distributions.
-- Keep the public training API wrapper available for separately installed local companions.
-- The `training` extra installs runtime dependencies only.
-- Document the need for an authorized local companion checkout or wheel.
+- Bundle the pinned training implementation under `akiki._training`.
+- Keep `akiki.training` as the public training interface.
+- Do not distribute an `akiki_training` import package or a separate training wheel.
+- The `training` extra installs optional runtime dependencies only.
+- Keep base installation and imports free of PyTorch, Transformers, and CUDA dependencies.
+- Keep dataset tools, Lab assets, checkpoints, and experiments out of distributions.
 
 ## Ariadne terminology
 

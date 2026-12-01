@@ -22,6 +22,9 @@ parser.add_argument(
 )
 parser.add_argument("--all-wheels", action="store_true", help="Verify all wheels for this version")
 parser.add_argument(
+    "--require-training", action="store_true", help="Require the pinned internal training package"
+)
+parser.add_argument(
     "--require-native",
     action="store_true",
     help="Require at least one wheel with the Akiki library",
@@ -60,6 +63,43 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def training_snapshot():
+    """Check the source archive's training bytes against the pinned manifest."""
+    prefix = f"akiki-{version}/src/akiki/_training/"
+    with tarfile.open(source) as archive:
+        paths = [
+            member.name
+            for member in archive.getmembers()
+            if member.isfile() and member.name.startswith(prefix)
+        ]
+        if not paths:
+            require(not args.require_training, "The bundled training implementation is missing")
+            return {}
+        specification = json.loads((root / "training-source.json").read_text())
+        receipt = json.loads(archive.extractfile(prefix + "_source.json").read())
+        require(receipt["revision"] == specification["revision"], "Wrong training source revision")
+        require(receipt["package"] == "akiki._training", "Wrong bundled training namespace")
+        require(receipt["files"] == specification["files"], "Wrong training source manifest")
+        require(
+            set(paths) == {prefix + name for name in receipt["files"]} | {prefix + "_source.json"},
+            "Unexpected/missing training source files",
+        )
+        result = {}
+        for path in paths:
+            data = archive.extractfile(path).read()
+            relative = path.removeprefix(prefix)
+            if relative != "_source.json":
+                require(
+                    hashlib.sha256(data).hexdigest() == receipt["files"][relative],
+                    f"Bundled training bytes differ: {relative}",
+                )
+            result["akiki/_training/" + relative] = data
+        return result
+
+
+training_files = training_snapshot()
+
+
 def check_no_local_artifacts(names):
     local_directories = {
         ".akiki-lab",
@@ -92,6 +132,7 @@ def check_no_local_artifacts(names):
 def check_package_files(names, *, allow_native=False):
     names = {name for name in names if not name.endswith("/")}
     expected = set(python_modules)
+    expected.update(training_files)
     expected.update(
         "akiki/" + path.relative_to(package_dir).as_posix()
         for path in model_dir.rglob("*")
@@ -239,6 +280,8 @@ for wheel in wheels:
         info["model"] = check_models(archive.read, archive.namelist())
         for name, path in python_modules.items():
             require(archive.read(name) == path.read_bytes(), f"Stale Python module: {name}")
+        for name, data in training_files.items():
+            require(archive.read(name) == data, f"Stale bundled training module: {name}")
         libraries = [
             name
             for name in archive.namelist()

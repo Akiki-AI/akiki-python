@@ -66,3 +66,5 @@ Thumbs.db
 
 # Keep src/akiki/models/ tracked: these assets are required for offline use.
 .akiki-lab/
+# Generated from the pinned training repository during release builds.
+/src/akiki/_training/

@@ -1,48 +1,44 @@
-"""Forward the API of the separately installed private training companion.
+"""Train decision models with the implementation bundled inside Akiki.
 
-Use ``train_intents`` for decision-model specialists, ``train`` with a configured
-trainer, and ``list_local_models`` to inspect existing local checkpoints.
-The companion package controls the available training implementations and
-supported checkpoint families.
+Use ``train_intents`` for dictionaries of labelled examples.
+Use ``train`` with a configured ``Trainer`` for other training interfaces.
+Use ``list_local_models`` to inspect existing local checkpoints.
 
-Public attributes, wildcard imports, and ``dir(training)`` follow the current
-``akiki_training.__all__`` without maintaining a separate export list here.
-The original ``akiki_training.training`` names, such as ``train_classifier``
-and ``TrainingConfig``, remain available through named imports and attributes.
-They are omitted from the primary browsing view unless the companion's public
-API also exports them.
+Install ``akiki[training]`` to add the PyTorch, Transformers, and safetensors
+runtimes. Ordinary Akiki imports do not load these runtimes.
+Importing this module and inspecting settings also keeps them unloaded.
+Model loading stays offline and requires existing local checkpoint files.
 
-Python caches imported modules. After editing the companion package, restart
-the notebook kernel or reload the changed companion modules to see new code.
+MiniLM-style BERT and Qwen3.5 text checkpoints support Ariadne training.
+Ariadne adapts the query's representation so a frozen model can use its existing
+latent capabilities. The input affine is separate from the classification head.
+Compatible MiniLM/BERT exports run with the Akiki engine.
+Qwen3.5 inference requires a matching PyTorch text runtime.
 
-Install ``akiki[training]`` for runtime dependencies. Obtain the private
-``akiki-training`` companion through an authorized local checkout or wheel.
-Install that companion separately, then use ``from akiki import training``.
-The public Akiki package does not include or download its implementation.
-The extra alone does not provide a trainer. Importing the wrapper does not load PyTorch
-or Transformers. Training and local teacher generation load optional runtimes
-when called. Dataset tools and Lab require separate companion packages.
-
-MiniLM/BERT exports in the supported native file layout can run through ``DecisionModel``.
-Other training families supported by the companion do not automatically gain
-native inference support in this package.
+The training implementation is internal to this distribution.
+No separate ``akiki-training`` installation is required.
+Named imports such as ``TrainingConfig`` and ``train_classifier`` remain available.
+``dir(training)`` and wildcard imports show the primary training interfaces.
+Use ``python -m akiki.training train --help`` for command-line training.
 """
 
+from importlib import import_module
+
 try:
-    import akiki_training as _backend
-    import akiki_training.training as _legacy
+    _backend = import_module("._training", __package__)
+    _legacy = import_module("._training.training", __package__)
 except ModuleNotFoundError as error:
-    if error.name not in {"akiki_training", "akiki_training.training"}:
+    if error.name not in {"akiki._training", "akiki._training.training"}:
         raise
     raise ImportError(
-        "Akiki training requires the private akiki-training companion. "
-        "Install it from an authorized local checkout or wheel. "
-        "The akiki[training] extra installs runtime dependencies only."
+        "This source checkout has no bundled training implementation. "
+        "Run tools/bundle_training.py with the configured local training checkout, "
+        "or install the released akiki package."
     ) from error
 
 
 def __getattr__(name: str):
-    """Resolve current public exports, then original compatibility names."""
+    """Resolve primary exports and original classifier interfaces."""
     if name == "__all__":
         return _backend.__all__
     if name in _backend.__all__:
@@ -53,5 +49,9 @@ def __getattr__(name: str):
 
 
 def __dir__() -> list[str]:
-    """List the companion package's current public API."""
+    """List the primary training interfaces."""
     return sorted(_backend.__all__)
+
+
+if __name__ == "__main__":
+    import_module("._training.__main__", __package__).main()

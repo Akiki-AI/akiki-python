@@ -1,8 +1,10 @@
 include LICENSE THIRD_PARTY_NOTICES.txt README.md
 recursive-include src/akiki/models *.onnx *.pt *.safetensors *.json *.md *.txt
 include tools/build_native.py
+include tools/bundle_training.py training-source.json
+include tools/test_bundled_training.py
 include verify_dist.py
-include docs/releasing.md docs/style.md
+include docs/releasing.md docs/style.md docs/training.md docs/intents.md
 recursive-include tests *.py
 prune .akiki-lab
 prune .cache
