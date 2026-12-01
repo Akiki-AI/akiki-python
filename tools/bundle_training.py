@@ -45,9 +45,10 @@ def bundle_training(
     hashes = {}
     for path in paths:
         relative = Path(path.removeprefix(prefix))
-        text = git("show", f"{revision}:{path}").decode("utf-8")
+        text = git("show", f"{revision}:{path}").decode("utf-8").replace("\r\n", "\n")
         text = text.replace("akiki_training", "akiki._training")
         text = text.replace("akiki-training[ariadne]", "akiki[training]")
+        text = text.replace("``ariadne`` extra", "``training`` extra")
         text = text.replace('prog="akiki-training"', 'prog="python -m akiki.training"')
         text = text.replace(
             '"Install the ariadne extra from an authorized local "\n'

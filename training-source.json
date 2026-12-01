@@ -2,12 +2,11 @@
   "repository": "Akiki-AI/akiki-training",
   "revision": "155b2733eccc56e9de9d7e8f8475761990e9e374",
   "files": {
-    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
-    "__init__.py": "1dac38af73b2f7576a98eae65add4eaa50a6e330fa0c8bf2ddd606b4d4550df3",
+    "__init__.py": "f57dd73feb434d288a4d52ee56469dd67ba93763e3f1175ab3659fd901739551",
     "__main__.py": "753e38eada31f718116a40fe120e44da65c643cfba8a1e921fd5079f62596360",
     "api.py": "fe96bd97f6cb9488e6c5c0808ef39f25aa7f5dd857fcbb4ce87d6d8eaa0a3196",
     "data.py": "0a5b20a404661131a23b16b90d971aee01ec1bcbac9e73f29a2600d543bef119",
-    "intents.py": "f11da24a9f47739040b8edac592040ec7c2d932af3869f4e37815884c95db448",
+    "intents.py": "cc83e567c3a4f04bdfd28bd1de1cbf7f19cfe77a3915d9e48c51eafb4830eee8",
     "models.py": "d99494a23aa3dcb7c7a64cfd23e157088311d4613bf9ef992e1dd02516f0945b",
     "teacher.py": "7e35c2f9ce529593abde7c69cda72a1bb6b49649fad2d8ed32b4c0c67dfb67d5",
     "trainers/__init__.py": "4ffe7f7d13e5336a46b611fa3c2497c20a2829347bc23555b53393edf1667580",
@@ -19,6 +18,7 @@
     "trainers/ariadne/data.py": "a00a759f820d5ea447fef896a1063f388db8d963c967a78ee7077ebbbdfb1799",
     "trainers/ariadne/results.py": "b28d244e2da59edc6d3a61773f0605d84faa6c6ae97e7df81abdc48e4085ab62",
     "trainers/ariadne/trainer.py": "c1cc7cabd24dd56519bc22fae018a21958863c9074d9570cd2e0a4966b2514df",
-    "training.py": "807bd1f47c73bf5c16928bce09b5b4934b4bdeb5bcda00d84c637965e6ddbaf6"
+    "training.py": "807bd1f47c73bf5c16928bce09b5b4934b4bdeb5bcda00d84c637965e6ddbaf6",
+    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
   }
 }
