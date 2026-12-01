@@ -126,11 +126,17 @@ VAD examples require a working local engine. Examples with placeholder text-mode
 paths are skipped. The normal suite uses synthetic local checkpoints for native
 text tests. Real-model tests require an explicit `AKIKI_MINILM_MODEL` path.
 
-Training tests require the private companion and its Ariadne dependencies.
-Install it from an authorized local checkout or wheel.
-The `training` extra supplies runtimes only. The base development group installs neither component.
-Use the test summary to identify skipped optional-runtime checks.
-Passing inference tests does not establish that the optional training tests ran.
+Training tests use the bundled implementation and optional training runtimes.
+For a source checkout, stage the pinned local source first:
+
+```bash
+python tools/bundle_training.py --training-dir path/to/local/akiki-training
+python -m pip install -e '.[training]' --group dev
+```
+
+The `training` extra supplies runtimes only.
+The base installation does not install or import PyTorch or CUDA packages.
+Read the skipped-test summary to identify optional-runtime checks.
 
 The commit hooks run Ruff fixes, Ruff formatting, then YAML linting. Use
 `pre-commit run --all-files` to check tracked files before committing. Generated

@@ -29,8 +29,6 @@ env:
   AKIKI_CACHE_DIR: ${{ github.workspace }}/.cache/models
   # Keep the native build tied to the tested engine source.
   AKIKI_INFERENCE_REV: f9411547bed3cd8159366c17458fdcc6427d4b15
-  # Build the private companion only for integration checks.
-  AKIKI_TRAINING_REV: b45ca19a3ba366b5b821a9a3e39ee7f0e4d3157f
 
 jobs:
   build:
@@ -62,6 +60,24 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Read the pinned training revision
+        id: training-source
+        run: |
+          python - <<'PYTHON' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+          print("revision=" + json.loads(Path("training-source.json").read_text())["revision"])
+          PYTHON
+
+      - name: Check out pinned training source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Akiki-AI/akiki-training
+          ref: ${{ steps.training-source.outputs.revision }}
+          path: .cache/akiki-training
+          ssh-key: ${{ secrets.AKIKI_TRAINING_SSH_KEY }}
+          persist-credentials: false
+
       - name: Check release tag
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
@@ -89,6 +105,9 @@ jobs:
           cargo test --offline --locked --manifest-path "$manifest" -p akiki-vad-engine --lib config_tests
           cargo test --offline --locked --manifest-path "$manifest" -p akiki-minilm-engine
 
+      - name: Bundle training inside Akiki
+        run: python tools/bundle_training.py --training-dir .cache/akiki-training
+
       - name: Build native engines offline
         run: python tools/build_native.py --inference-dir .cache/akiki-inference
 
@@ -110,7 +129,7 @@ jobs:
 
       - name: Verify release metadata and exact bundled model bytes
         run: |
-          python verify_dist.py --all-wheels --require-native
+          python verify_dist.py --require-training --all-wheels --require-native
           python -m twine check --strict dist/*
 
       # MiniLM weights are not bundled or downloaded: tiny generated models test the
@@ -139,6 +158,9 @@ jobs:
 
           assert importlib.util.find_spec("onnxruntime") is None
           assert importlib.util.find_spec("torch") is None
+          assert importlib.util.find_spec("akiki_training") is None
+          from akiki import training
+          assert training.TrainingConfig().device == "cpu"
           with VAD() as vad:
               assert vad.engine is Engine.AKIKI
               assert vad.model_precision is ModelPrecision.INT8
@@ -171,6 +193,9 @@ jobs:
           from akiki.audio.vad import VAD, Engine, ModelPrecision
 
           assert importlib.util.find_spec("torch") is None
+          assert importlib.util.find_spec("akiki_training") is None
+          from akiki import training
+          assert training.TrainingConfig().device == "cpu"
           with VAD() as vad:
               assert vad.engine is Engine.ONNX and vad.model_precision is ModelPrecision.FP32
               assert len(vad.push(np.zeros(256 * 3 + 17, np.float32))) == 3
@@ -217,6 +242,24 @@ jobs:
       - name: Select the manylinux Python interpreter
         run: echo /opt/python/cp312-cp312/bin >> "$GITHUB_PATH"
 
+      - name: Read the pinned training revision
+        id: training-source
+        run: |
+          python - <<'PYTHON' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+          print("revision=" + json.loads(Path("training-source.json").read_text())["revision"])
+          PYTHON
+
+      - name: Check out pinned training source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Akiki-AI/akiki-training
+          ref: ${{ steps.training-source.outputs.revision }}
+          path: .cache/akiki-training
+          ssh-key: ${{ secrets.AKIKI_TRAINING_SSH_KEY }}
+          persist-credentials: false
+
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
@@ -228,6 +271,9 @@ jobs:
           python -m pip install build "setuptools>=77.0.3" wheel auditwheel patchelf twine pytest numpy soundfile
           cargo fetch --locked --manifest-path .cache/akiki-inference/Cargo.toml
 
+      - name: Bundle training inside Akiki
+        run: python tools/bundle_training.py --training-dir .cache/akiki-training
+
       - name: Build VAD and experimental ARM64 MiniLM offline
         run: python tools/build_native.py --inference-dir .cache/akiki-inference
 
@@ -238,7 +284,7 @@ jobs:
           AKIKI_NATIVE_LIBRARY="$native/libakiki_vad_engine.so:$native/libakiki_minilm_engine.so" \
             python -m build --no-isolation --wheel --outdir .cache/raw-wheels
           auditwheel repair --plat manylinux_2_28_aarch64 --wheel-dir dist .cache/raw-wheels/*.whl
-          python verify_dist.py --all-wheels --require-native --require-arm64
+          python verify_dist.py --require-training --all-wheels --require-native --require-arm64
           python -m twine check --strict dist/*
 
       - name: Test Akiki engines and Python precision/streaming APIs
@@ -276,6 +322,9 @@ jobs:
           assert akiki.__version__ == os.environ["AKIKI_EXPECTED_VERSION"]
           assert importlib.util.find_spec("onnxruntime") is None
           assert importlib.util.find_spec("torch") is None
+          assert importlib.util.find_spec("akiki_training") is None
+          from akiki import training
+          assert training.TrainingConfig().device == "cpu"
           native = Path(akiki.__file__).parent / "native"
           assert {p.name for p in native.iterdir()} == {
               "libakiki_vad_engine.so", "libakiki_minilm_engine.so"
@@ -351,6 +400,24 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Read the pinned training revision
+        id: training-source
+        run: |
+          python - <<'PYTHON' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+          print("revision=" + json.loads(Path("training-source.json").read_text())["revision"])
+          PYTHON
+
+      - name: Check out pinned training source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Akiki-AI/akiki-training
+          ref: ${{ steps.training-source.outputs.revision }}
+          path: .cache/akiki-training
+          ssh-key: ${{ secrets.AKIKI_TRAINING_SSH_KEY }}
+          persist-credentials: false
+
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
@@ -360,6 +427,9 @@ jobs:
         run: |
           python -m pip install build "setuptools>=77.0.3" wheel twine
           cargo fetch --locked --manifest-path .cache/akiki-inference/Cargo.toml
+
+      - name: Bundle training inside Akiki
+        run: python tools/bundle_training.py --training-dir .cache/akiki-training
 
       - name: Build native engines offline
         run: python tools/build_native.py --inference-dir .cache/akiki-inference
@@ -386,7 +456,7 @@ jobs:
       - name: Build and verify the native wheel
         run: |
           python -m build --no-isolation
-          python verify_dist.py --all-wheels --require-native
+          python verify_dist.py --require-training --all-wheels --require-native
           python -m twine check --strict dist/*
 
       - name: Test the installed wheel and both native engines
@@ -421,6 +491,9 @@ jobs:
 
           assert importlib.util.find_spec('onnxruntime') is None
           assert importlib.util.find_spec('torch') is None
+          assert importlib.util.find_spec('akiki_training') is None
+          from akiki import training
+          assert training.TrainingConfig().device == 'cpu'
           native = Path(akiki.__file__).parent / 'native'
           with VAD() as vad:
               assert vad.engine is Engine.AKIKI
@@ -460,7 +533,7 @@ jobs:
           retention-days: 14
 
   training:
-    name: Verify the private training companion
+    name: Verify bundled training and native exports
     needs: build
     runs-on: ubuntu-22.04
     timeout-minutes: 20
@@ -476,19 +549,28 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check out the pinned private training companion
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: Akiki-AI/akiki-training
-          ref: ${{ env.AKIKI_TRAINING_REV }}
-          path: .cache/akiki-training
-          ssh-key: ${{ secrets.AKIKI_TRAINING_SSH_KEY }}
-          persist-credentials: false
-
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+
+      - name: Read the pinned training revision
+        id: training-source
+        run: |
+          python - <<'PYTHON' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+          print("revision=" + json.loads(Path("training-source.json").read_text())["revision"])
+          PYTHON
+
+      - name: Check out pinned training source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Akiki-AI/akiki-training
+          ref: ${{ steps.training-source.outputs.revision }}
+          path: .cache/akiki-training
+          ssh-key: ${{ secrets.AKIKI_TRAINING_SSH_KEY }}
+          persist-credentials: false
 
       - name: Retrieve verified public x86_64 distributions
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -499,34 +581,27 @@ jobs:
       - name: Install build and test tools
         run: python -m pip install build "setuptools>=77.0.3" wheel pytest
 
-      # Keep the private wheel outside dist/. Do not upload it as an artifact.
-      - name: Build the private companion from source
-        run: |
-          python -m build --no-isolation --wheel \
-            --outdir "$PWD/verification/private-training" .cache/akiki-training
-
-      - name: Install the public wheel and private companion with CPU runtimes
+      - name: Install the public training extra with CPU runtimes
         run: |
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           public_wheels=(dist/akiki-*-manylinux_2_34_x86_64.whl)
-          private_wheels=(verification/private-training/*.whl)
           test "${#public_wheels[@]}" -eq 1
-          test "${#private_wheels[@]}" -eq 1
-          python -m pip install "${public_wheels[0]}[training]" "${private_wheels[0]}[ariadne]"
+          python -m pip install "${public_wheels[0]}[training]"
 
       - name: Require the installed training API and runtimes
         run: |
           python -I - <<'PY'
           import akiki
-          import akiki_training
+          import importlib.util
           import safetensors
           import torch
           from akiki import training
           from transformers import BertModel
 
-          assert training.Trainer is akiki_training.Trainer
-          assert training.train_intents is akiki_training.train_intents
-          print("Installed public wheel forwards the separately built private companion")
+          assert importlib.util.find_spec("akiki_training") is None
+          assert training.Trainer.__module__.startswith("akiki._training.")
+          assert training.train_intents.__module__.startswith("akiki._training.")
+          print("The installed Akiki wheel supplies the complete training implementation")
           PY
 
       # Tests generate tiny checkpoints locally. The installed wheel supplies the
@@ -536,8 +611,11 @@ jobs:
           python -m pytest -q -rs -o pythonpath= \
             tests/test_training_api.py tests/test_specialist_training.py
 
-      - name: Verify public distributions after private integration checks
-        run: python verify_dist.py --all-wheels --require-native
+      - name: Run the pinned trainer runtime suite against installed Akiki
+        run: python tools/test_bundled_training.py --training-dir .cache/akiki-training
+
+      - name: Verify public distributions after training checks
+        run: python verify_dist.py --require-training --all-wheels --require-native
 
   publish:
     name: Publish to PyPI
@@ -581,7 +659,7 @@ jobs:
           PY
 
       - name: Verify all native platforms before publishing
-        run: python3 verify_dist.py --all-wheels --require-native --require-arm64 --require-desktop
+        run: python3 verify_dist.py --require-training --all-wheels --require-native --require-arm64 --require-desktop
 
       # No environment is set: the PyPI publisher was registered without one.
       - name: Publish with PyPI Trusted Publishing

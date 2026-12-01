@@ -131,17 +131,17 @@ class Specialist:
         resume_from: TrainedSpecialist | str | Path | None = None,
         on_epoch=None,
     ) -> TrainedSpecialist:
-        """Reuse a saved fit or train through the optional companion package.
+        """Reuse a saved fit or train with the bundled Ariadne implementation.
 
         Parameters
         ----------
         base_model : str, pathlib.Path, or BaseModel
             Existing local checkpoint path, descriptor, or unambiguous cached
-            repository name. Supported training families depend on the companion.
+            repository name. Use a checkpoint supported by the bundled training implementation.
         config : akiki.training.TrainingConfig, optional
-            Companion training settings. If omitted, use its default configuration.
+            Ariadne training settings. If omitted, use its default configuration.
         validation_examples : dict[str, str], optional
-            Separate text-to-intent validation data. If omitted, the companion
+            Separate text-to-intent validation data. If omitted, the trainer
             splits ``examples``. Validation loss selects the saved checkpoint.
         test_examples : dict[str, str], optional
             Separate test data. It never controls optimization or checkpoint
@@ -155,7 +155,7 @@ class Specialist:
             continuation when ``continue_training`` is false. Use it after
             changing examples across Python sessions. Base and intents must match.
         on_epoch : callable, optional
-            Callback that receives the companion's completed ``EpochMetrics``.
+            Callback that receives the trainer's completed ``EpochMetrics``.
 
         Returns
         -------
@@ -166,11 +166,11 @@ class Specialist:
 
         Notes
         -----
-        Install the private training companion, including when requesting a cached fit.
-        The ``akiki[training]`` extra installs runtime dependencies only.
+        Install ``akiki[training]`` for new fits.
+        Cached fits and saved reports do not load the training runtimes.
         Inference and saved-report evaluation do not require that extra.
         Cache matching includes the data, holdouts, configuration, base identity,
-        and companion version. Invalid saved results raise errors without retraining.
+        and bundled trainer version. Invalid saved results raise errors without retraining.
         No model assets are downloaded. Continuation restores weights, not optimizer state.
         """
         return train_specialist(
@@ -209,8 +209,9 @@ class Specialist:
         """Propose samples for review without changing the specialist's examples.
 
         ``teacher`` is an explicit local checkpoint path, ``LocalTeacher``,
-        or an object implementing ``generate_examples``. The private training
-        companion is required, including when using a custom teacher.
+        or an object implementing ``generate_examples``.
+        Local model generation needs ``akiki[training]``.
+        Custom teachers control their own runtime requirements.
         For a server teacher, use ``akiki.teacher.Teacher.review`` instead.
 
         ``intents`` defaults to all declared intents. ``examples_per_intent``

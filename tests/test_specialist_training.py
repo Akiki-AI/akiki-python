@@ -21,8 +21,8 @@ from akiki.decision import (
     TrainingAdvice,
 )
 
-backend = pytest.importorskip("akiki_training.training")
-LocalTeacher = pytest.importorskip("akiki_training.teacher").LocalTeacher
+backend = pytest.importorskip("akiki._training.training")
+LocalTeacher = pytest.importorskip("akiki._training.teacher").LocalTeacher
 
 EXAMPLES = {
     "w4 w5": "go",

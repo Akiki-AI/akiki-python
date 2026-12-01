@@ -1,4 +1,4 @@
-"""Exercise the optional training facade without duplicating the trainer."""
+"""Exercise bundled training without importing optional runtimes."""
 
 import os
 import subprocess
@@ -25,7 +25,7 @@ def run_python(code, directory, *paths):
     )
 
 
-def test_missing_training_package_leaves_inference_usable_and_explains_installation(tmp_path):
+def test_missing_source_bundle_leaves_inference_usable_and_explains_staging(tmp_path):
     result = run_python(
         """
 import importlib.abc
@@ -33,7 +33,7 @@ import sys
 
 class BlockTraining(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if fullname.split('.')[0] == 'akiki_training':
+        if fullname == 'akiki._training' or fullname.startswith('akiki._training.'):
             raise ModuleNotFoundError(fullname, name=fullname)
 
 sys.meta_path.insert(0, BlockTraining())
@@ -54,11 +54,10 @@ for operation in (
     try:
         operation()
     except ImportError as error:
-        assert 'private akiki-training companion' in str(error), error
-        assert 'authorized local checkout or wheel' in str(error), error
-        assert 'runtime dependencies only' in str(error), error
+        assert 'source checkout has no bundled training' in str(error), error
+        assert 'tools/bundle_training.py' in str(error), error
     else:
-        raise AssertionError('The missing private companion was ignored')
+        raise AssertionError('The missing source bundle was ignored')
 """,
         tmp_path,
     )
@@ -66,7 +65,7 @@ for operation in (
 
 
 def test_training_facade_preserves_types_and_loads_no_heavy_runtime(tmp_path):
-    pytest.importorskip("akiki_training.training")
+    pytest.importorskip("akiki._training.training")
     result = run_python(
         """
 import importlib.abc
@@ -74,15 +73,15 @@ import sys
 
 class BlockRuntime(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
-        if fullname.split('.')[0] in {'torch', 'transformers', 'safetensors', 'datasets'}:
+        if fullname.split('.')[0] in {'torch', 'transformers', 'safetensors', 'datasets', 'akiki_training'}:
             raise AssertionError(f'Unexpected runtime import: {fullname}')
 
 sys.meta_path.insert(0, BlockRuntime())
 from akiki import training
 import akiki.training
 from akiki.training import ClassWeighting, TrainingConfig, TrainingExample, TrainingMode
-import akiki_training as backend
-from akiki_training import training as legacy
+import akiki._training as backend
+from akiki._training import training as legacy
 
 assert training is akiki.training
 assert dir(akiki) == ['MiniLM', 'VAD', '__version__', 'audio', 'decision', 'training', 'vision']
@@ -104,14 +103,17 @@ assert akiki.training.load_examples([{'text': 'hello', 'label': 'greeting'}]) ==
     assert result.returncode == 0, result.stderr
 
 
-def test_companion_public_api_changes_are_forwarded_without_copying_exports(tmp_path):
-    package = tmp_path / "akiki_training"
+def test_bundled_public_api_changes_are_forwarded_without_copying_exports(tmp_path):
+    package = tmp_path / "_training"
     package.mkdir()
     (package / "__init__.py").write_text('__all__ = ["initial"]\ninitial = object()\n')
     (package / "training.py").write_text('__all__ = ["legacy"]\nlegacy = object()\n')
     result = run_python(
         """
-import akiki_training as backend
+from pathlib import Path
+import akiki
+akiki.__path__.insert(0, str(Path.cwd()))
+import akiki._training as backend
 from akiki import training
 from akiki.training import initial, legacy
 
@@ -146,7 +148,7 @@ else:
 
 
 def test_internal_import_errors_keep_their_original_cause(tmp_path):
-    package = tmp_path / "akiki_training"
+    package = tmp_path / "_training"
     package.mkdir()
     (package / "__init__.py").write_text("")
     (package / "training.py").write_text(
@@ -154,6 +156,9 @@ def test_internal_import_errors_keep_their_original_cause(tmp_path):
     )
     result = run_python(
         """
+from pathlib import Path
+import akiki
+akiki.__path__.insert(0, str(Path.cwd()))
 try:
     import akiki.training
 except ModuleNotFoundError as error:

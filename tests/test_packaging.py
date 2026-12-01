@@ -145,6 +145,8 @@ def packaged_project(tmp_path_factory):
         "setup.py",
         "verify_dist.py",
         "tools/build_native.py",
+        "tools/bundle_training.py",
+        "training-source.json",
     ):
         destination = project / name
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -222,6 +224,39 @@ def test_distributions_exclude_local_work_and_pass_release_verification(packaged
         assert not any("private.jsonl" in name or name.endswith(".ipynb") for name in names)
     result = verify_distributions(project, directory)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_release_requires_the_pinned_training_bundle(packaged_project):
+    directory = packaged_project / "dist"
+    result = verify_distributions(packaged_project, directory, "--require-training")
+    if (packaged_project / "src/akiki/_training").is_dir():
+        assert result.returncode == 0, result.stderr
+        code = r"""
+import importlib.abc
+import sys
+sys.path.insert(0, sys.argv[1])
+class BlockRuntime(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname.split('.')[0] in {'torch', 'transformers', 'akiki_training', 'nvidia'}:
+            raise AssertionError(f'Unexpected optional import: {fullname}')
+sys.meta_path.insert(0, BlockRuntime())
+import akiki
+assert 'akiki.training' not in sys.modules
+from akiki import training
+assert training.TrainingConfig().device == 'cpu'
+assert training.Trainer.__module__.startswith('akiki._training.')
+assert 'torch' not in sys.modules
+"""
+        result = subprocess.run(
+            [sys.executable, "-I", "-c", code, str(next(directory.glob("*.whl")))],
+            cwd=packaged_project,
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, result.stderr
+    else:
+        assert result.returncode != 0
+        assert "bundled training implementation is missing" in result.stderr
 
 
 def test_release_requires_all_desktop_wheels_when_requested(packaged_project):

@@ -38,7 +38,7 @@ Create a maintenance branch only when an older version needs separate fixes.
 
 Set the next package version in a pull request before its release.
 Read the current value with `python3 verify_dist.py --version`.
-Merge the version change and wait for the native builds and private training checks.
+Merge the version change and wait for the native builds and bundled training checks.
 Tag the tested `main` commit with `v` followed by that exact version.
 Creating a branch or pushing a tag does not publish a package to PyPI.
 Publishing the GitHub release starts PyPI publication.
@@ -75,18 +75,31 @@ tests, and release verification tools. Packaging rules exclude local experiment
 directories and notebooks. `verify_dist.py` rejects local artifacts and
 unexpected package files in the built archives.
 
-The training implementation, dataset tools, and Lab remain private.
-Do not publish or bundle their code with Akiki.
-The public package retains the training API wrapper.
-Its `training` extra installs runtime dependencies only.
-Authorized users must install the private companion from a local checkout or wheel.
+The training implementation ships under `akiki._training`.
+Use `akiki.training` as its public interface.
+No top-level `akiki_training` package or separate training wheel is distributed.
+Dataset tools, Lab assets, checkpoints, and experiment outputs remain private.
 
-Build the private companion from its pinned source revision for each release check.
-Test the public wrapper with that separate companion wheel.
-Check that base inference and server teacher imports work without that companion.
-Verify that public wheel metadata has no dependency on the unpublished companion.
-Verify that public archives contain no `akiki_training` package.
-Keep the private wheel and its validation outputs under `verification/`.
+`training-source.json` records the source commit and expected module hashes.
+Stage the implementation with `tools/bundle_training.py` from an existing checkout.
+The command reads the pinned Git objects and writes the internal package.
+It does not fetch code or model files.
+The generated directory is ignored by Git.
+To select a new tested source commit, update the manifest with the bundler:
+
+```bash
+python tools/bundle_training.py --training-dir "$AKIKI_TRAINING_DIR" \
+    --revision TESTED_COMMIT_SHA --update-manifest
+```
+
+Commit the updated manifest. No manual source copy is needed.
+The source archive includes it so package builds need no private repository access.
+
+Run `verify_dist.py --require-training` for every release artifact.
+It checks the source revision, namespace, module hashes, and exact wheel contents.
+Base installation and API inspection must work without PyTorch or Transformers.
+A training installation uses `akiki[training]` with the bundled implementation.
+Never build or upload a separate `akiki-training` distribution for this release.
 
 ## Build the Linux x86_64 release
 
@@ -98,6 +111,7 @@ ARM64 MiniLM/BERT inference is experimental.
 Use the existing pinned engine revision for both architectures.
 
 ```bash
+python3 tools/bundle_training.py --training-dir "$AKIKI_TRAINING_DIR"
 python3 tools/build_native.py --inference-dir "$AKIKI_INFERENCE_DIR"
 uv build --offline
 native="$PWD/.cache/native-target/release"
@@ -107,7 +121,7 @@ version=$(python3 verify_dist.py --version)
 uv tool run --offline --with patchelf auditwheel repair \
     --plat manylinux_2_34_x86_64 --wheel-dir dist \
     ".cache/raw-wheels/akiki-${version}-py3-none-linux_x86_64.whl"
-python3 verify_dist.py --all-wheels --require-native
+python3 verify_dist.py --require-training --all-wheels --require-native
 ```
 
 These commands use cached build tools and dependencies. Models must come from
@@ -140,13 +154,14 @@ ARM64 support for this decision runtime is experimental.
 Use a native ARM64 Linux builder with cached tools and Cargo dependencies:
 
 ```bash
+python3 tools/bundle_training.py --training-dir "$AKIKI_TRAINING_DIR"
 python3 tools/build_native.py --inference-dir "$AKIKI_INFERENCE_DIR"
 native="$PWD/.cache/native-target/release"
 AKIKI_NATIVE_LIBRARY="$native/libakiki_vad_engine.so:$native/libakiki_minilm_engine.so" \
     uv build --offline --wheel --out-dir .cache/raw-wheels
 uv tool run --offline --with patchelf auditwheel repair \
     --plat manylinux_2_28_aarch64 --wheel-dir dist .cache/raw-wheels/*aarch64.whl
-python3 verify_dist.py --all-wheels --require-native --require-arm64
+python3 verify_dist.py --require-training --all-wheels --require-native --require-arm64
 ```
 
 Build the source archive alongside the wheels before verification. The native
@@ -187,10 +202,12 @@ For VAD compatibility without the Akiki engine, install `akiki[onnx]` or `akiki[
 Current decision-model inference requires the Akiki engine.
 The base package requires neither compatibility runtime.
 Verify that the extras remain independent in every release artifact.
-Run the training tests with the tested companion installed as well.
-Read the skipped-test summary. Native build jobs do not install the training
-companion. The separate training job installs the companion and its runtimes.
-It runs the training checks against the installed x86_64 wheel.
+Run training checks with the bundled source and optional training runtimes.
+Read the skipped-test summary.
+Native build jobs test base installations without PyTorch.
+The training job installs the x86_64 wheel with `akiki[training]` and CPU runtimes.
+It tests the public API, specialist continuation, teacher proposals, and native exports.
+It also runs the pinned source's synthetic MiniLM/BERT and Qwen3.5 runtime tests.
 
 The Linux platform floor above was verified with auditwheel for the current
 library. It requires x86_64 and glibc 2.34 or newer. Auditwheel must succeed;
@@ -247,15 +264,18 @@ x86_64 retains the glibc 2.34 floor. All native build jobs must pass before publ
 native loader, Python API, and clean installations before saving the artifacts.
 Models come exclusively from `src/akiki/models/`; no model is downloaded.
 
+All native build jobs read the source revision from `training-source.json`.
+They stage `Akiki-AI/akiki-training` at that exact commit.
+The bundler copies only the tracked Python modules and license.
+It relocates the implementation into `akiki._training`.
+Every wheel and the source archive contain the same verified training source.
+The standalone `akiki_training` import is absent from clean installations.
+
 The training job also must pass before publishing.
-It checks out `Akiki-AI/akiki-training` at `AKIKI_TRAINING_REV`.
-It builds a private wheel under `verification/private-training/`.
-It installs that wheel with the verified public x86_64 wheel and CPU runtimes.
-It tests the training API, synthetic training, and native exports offline.
-It checks the public archives again after the integration tests.
-It does not upload the private wheel or companion source as a workflow artifact.
-The publish job retrieves only the public distributions from the build jobs.
-No manually built training wheel is required.
+It installs only the verified public x86_64 wheel and its training extra.
+It uses the pinned checkout for synthetic tests, not for a second installation.
+No separate companion wheel is built or published.
+The publish job verifies all platforms and bundled training before upload.
 
 Run the workflow manually on a trusted change branch to build and test before merging.
 Leave the `publish` input disabled.
@@ -303,10 +323,12 @@ Private training checkout uses a separate read-only SSH deploy key:
    Leave Allow write access unchecked.
 2. Store its private key as the `AKIKI_TRAINING_SSH_KEY` Actions secret in
    `akiki-python`.
-3. Pin a tested training commit in `AKIKI_TRAINING_REV`.
+3. Select a tested training commit in `training-source.json`.
 
-Keep the training repository private. Do not add its source or wheel to `dist/`.
-Do not add a dependency on the unpublished companion to public package metadata.
+The source repository can remain private.
+Its selected Python implementation becomes public inside the Akiki release.
+Keep unrelated source, wheels, datasets, and experiments out of `dist/`.
+Public package metadata must not depend on `akiki-training`.
 
 The x86_64 workflow targets glibc 2.34 and ARM64 targets glibc 2.28. Auditwheel must verify those floors;
 a build that needs newer libc symbols fails rather than publishing a renamed
