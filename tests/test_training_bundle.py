@@ -20,7 +20,9 @@ def training_source(tmp_path):
     checkout = tmp_path / "training"
     package = checkout / "src/akiki_training"
     package.mkdir(parents=True)
-    (package / "__init__.py").write_bytes(b'__version__ = "0.1.0"\r\n')
+    (package / "__init__.py").write_bytes(
+        b'"""Install the ``ariadne`` extra."""\r\n__version__ = "0.1.0"\r\n'
+    )
     (package / "api.py").write_bytes(b'VALUE = "committed"\r\n')
     (checkout / "LICENSE").write_text("Synthetic test license\n")
     for arguments in (
@@ -63,6 +65,7 @@ def test_bundle_reads_the_pinned_git_objects_and_ignores_local_files(training_so
     assert receipt["package"] == "akiki._training"
     assert set(receipt["files"]) == {"__init__.py", "api.py", "LICENSE"}
     assert '__version__ = "0.3.1"' in (destination / "__init__.py").read_text()
+    assert "``training`` extra" in (destination / "__init__.py").read_text()
     before = (destination / "_source.json").read_bytes()
     bundler.bundle_training(checkout, root)
     assert (destination / "_source.json").read_bytes() == before
