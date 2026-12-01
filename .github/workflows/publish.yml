@@ -609,7 +609,7 @@ jobs:
       - name: Test training and native exports offline
         run: |
           python -m pytest -q -rs -o pythonpath= \
-            tests/test_training_api.py tests/test_specialist_training.py
+            tests/test_training_api.py tests/test_specialist_training.py tests/test_teacher.py
 
       - name: Run the pinned trainer runtime suite against installed Akiki
         run: python tools/test_bundled_training.py --training-dir .cache/akiki-training

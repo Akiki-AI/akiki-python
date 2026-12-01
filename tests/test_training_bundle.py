@@ -20,11 +20,12 @@ def training_source(tmp_path):
     checkout = tmp_path / "training"
     package = checkout / "src/akiki_training"
     package.mkdir(parents=True)
-    (package / "__init__.py").write_text('__version__ = "0.1.0"\n')
-    (package / "api.py").write_text('VALUE = "committed"\n')
+    (package / "__init__.py").write_bytes(b'__version__ = "0.1.0"\r\n')
+    (package / "api.py").write_bytes(b'VALUE = "committed"\r\n')
     (checkout / "LICENSE").write_text("Synthetic test license\n")
     for arguments in (
         ["init"],
+        ["config", "core.autocrlf", "false"],
         ["add", "."],
         [
             "-c",

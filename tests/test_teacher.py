@@ -386,7 +386,7 @@ Teacher('http://localhost:8000', model='teacher')
 def test_feedback_can_continue_specialist_training(
     server, tmp_path, tiny_minilm, require_minilm_library
 ):
-    pytest.importorskip("akiki_training.training")
+    pytest.importorskip("akiki._training.training")
     from akiki import training
 
     torch = pytest.importorskip("torch")
